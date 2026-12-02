@@ -42,7 +42,7 @@ jobs:
       # Lire la description d'une pull request (combat 12.3), dans l'étape « La pull request » seulement.
       pull-requests: read
     outputs:
-      exercice: ${{ steps.exercice.outputs.id }}
+      exercice: ${{ steps.toit.outputs.attend != 'oui' && steps.exercice.outputs.id || '' }}
       bilan: ${{ steps.bilan.outputs.json }}
     steps:
       - name: Les tests du manoir
@@ -78,6 +78,17 @@ jobs:
           # Tout l'historique (branches et tags) : certains combats vérifient tes branches, tes merges, tes tags.
           fetch-depth: 0
 
+      # Lancé tout seul par un push sur main, les jalons du Toit attendent que la Lanterne soit assemblée (un
+      # Dockerfile sur main) : avant, rien n'est corrigé ni envoyé, au lieu d'un combat du Toit en rouge en pleine Crypte.
+      - name: Le Toit attend
+        id: toit
+        if: inputs.auto && steps.exercice.outputs.id == 'm13-la-lanterne-de-la-meche-au-reflet-combat'
+        run: |
+          if [ ! -f eleve/Dockerfile ]; then
+            echo "attend=oui" >> "$GITHUB_OUTPUT"
+            echo "Le Toit t'attend : les jalons se lancent quand main contient le Dockerfile de ta Lanterne." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       # Combat qui lit une pull request (12.3) : sa description, lue avec le jeton en lecture seule dans une étape
       # qui n'exécute aucun code de l'élève. Les étapes suivantes ne reçoivent pas ce jeton.
       - name: La pull request
@@ -89,14 +100,14 @@ jobs:
         run: gh api "repos/$DEPOT/pulls?head=${DEPOT%%/*}:$TETE&state=all&per_page=1" > "$RUNNER_TEMP/pr.json"
 
       - name: Java 21
-        if: steps.exercice.outputs.id != ''
+        if: steps.exercice.outputs.id != '' && steps.toit.outputs.attend != 'oui'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Tests cachés
-        if: steps.exercice.outputs.id != ''
+        if: steps.exercice.outputs.id != '' && steps.toit.outputs.attend != 'oui'
         env:
           EXERCICE: ${{ steps.exercice.outputs.id }}
           MANOIR_BILAN: ${{ runner.temp }}/bilan.json
@@ -113,7 +124,7 @@ jobs:
       # réussite vient du résultat de ce job. Une ligne de JSON, ou {} s'il n'y a pas de bilan.
       - name: Bilan du combat
         id: bilan
-        if: always() && steps.exercice.outputs.id != ''
+        if: always() && steps.exercice.outputs.id != '' && steps.toit.outputs.attend != 'oui'
         run: |
           fichier="$RUNNER_TEMP/bilan.json"
           if [ -s "$fichier" ] && jq -e . "$fichier" >/dev/null 2>&1; then

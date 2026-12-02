@@ -5,6 +5,7 @@ sujets=$(git log --format=%s origin/main)
 verifie "« livraison gratuite dès 50 € » est fusionnée dans main" grep -q "livraison gratuite dès 50 €" <<<"$sujets"
 verifie "« livraison gratuite pour les clients premium » est fusionnée dans main" \
   grep -q "livraison gratuite pour les clients premium" <<<"$sujets"
-verifie "Aucun marqueur de conflit (<<<<<<<, >>>>>>>) dans le dépôt" \
-  bash -c '! git grep -qE "^(<<<<<<<|>>>>>>>)( |$)" HEAD -- .'
+# Le code seulement : l'énoncé (exercices/, fichiers .md) montre un conflit en exemple, avec ses marqueurs.
+verifie "Aucun marqueur de conflit (<<<<<<<, >>>>>>>) dans le code" \
+  bash -c '! git grep -qE "^(<<<<<<<|>>>>>>>)( |$)" HEAD -- . ":(exclude)exercices/" ":(exclude)*.md"'
 tests_caches com.nocturne.lanterne.manoir.FraisPortManoirTest

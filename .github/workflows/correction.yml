@@ -18,6 +18,12 @@ on:
         description: La branche poussée (exercice/…) ou l'identifiant de l'épreuve.
         type: string
         required: true
+      auto:
+        description: >-
+          Lancé tout seul (push, tag, pull request) : une branche sans combat (feature/…, une PR quelconque) est
+          ignorée sans erreur au lieu d'échouer.
+        type: boolean
+        default: false
     secrets:
       code:
         description: Le code de liaison donné par « Mon compte » (secret MANOIR_CODE), seulement la première fois.
@@ -51,11 +57,22 @@ jobs:
         id: exercice
         env:
           BRANCHE: ${{ inputs.branche }}
-        run: node manoir/scripts/exercice.mjs "$BRANCHE" >> "$GITHUB_OUTPUT"
+          AUTO: ${{ inputs.auto && '--auto' || '' }}
+        run: node manoir/scripts/exercice.mjs "$BRANCHE" $AUTO >> "$GITHUB_OUTPUT"
+
+      - name: Pas de combat ici
+        if: steps.exercice.outputs.id == ''
+        env:
+          BRANCHE: ${{ inputs.branche }}
+        run: |
+          echo "Aucun combat du manoir pour « $BRANCHE » : rien à corriger." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Ta Lanterne
+        if: steps.exercice.outputs.id != ''
         uses: actions/checkout@v4
         with:
+          # Pull request fusionnée : le combat se juge sur la branche d'arrivée (main), telle qu'après la fusion.
+          ref: ${{ github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.base.ref || '' }}
           path: eleve
           persist-credentials: false
           # Tout l'historique (branches et tags) : certains combats vérifient tes branches, tes merges, tes tags.
@@ -72,12 +89,14 @@ jobs:
         run: gh api "repos/$DEPOT/pulls?head=${DEPOT%%/*}:$TETE&state=all&per_page=1" > "$RUNNER_TEMP/pr.json"
 
       - name: Java 21
+        if: steps.exercice.outputs.id != ''
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Tests cachés
+        if: steps.exercice.outputs.id != ''
         env:
           EXERCICE: ${{ steps.exercice.outputs.id }}
           MANOIR_BILAN: ${{ runner.temp }}/bilan.json
@@ -141,7 +160,7 @@ jobs:
             200:*) echo "Résultat enregistré dans le manoir ($EXERCICE : $([ "$REUSSI" = true ] && echo réussi || echo pas encore))." ;;
             403:not-linked) echo "::error::Ta Lanterne n'est pas encore reliée à ton compte. Dans le manoir : Mon compte → Ton dépôt GitHub → Obtenir un code de liaison, puis mets-le dans le secret MANOIR_CODE de ce dépôt."; exit 1 ;;
             403:link-code) echo "::error::Code de liaison inconnu ou expiré (1 heure, une seule fois). Crée-en un nouveau dans Mon compte, puis mets-le dans le secret MANOIR_CODE."; exit 1 ;;
-            403:access) echo "::error::Ce compte n'a pas accès à la formation."; exit 1 ;;
+            403:access) echo "::error::Ce combat est réservé aux élèves qui ont acheté la formation (le Hall est gratuit). Achète-la depuis le manoir, puis relance ce run : Re-run jobs."; exit 1 ;;
             409:*) echo "::error::Ce dépôt est déjà relié à un autre compte."; exit 1 ;;
             429:*) echo "::error::Trop de corrections en une heure. Réessaie un peu plus tard."; exit 1 ;;
             *) echo "::error::Le manoir n'a pas pu enregistrer le résultat (HTTP $statut ${erreur:-})."; exit 1 ;;

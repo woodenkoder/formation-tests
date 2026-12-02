@@ -5,6 +5,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const demande = String(process.argv[2] ?? '').trim();
+// --auto : lancé tout seul (push, tag, pull request) ; une branche sans combat est ignorée, sans erreur.
+const auto = process.argv.includes('--auto');
 const racine = join(import.meta.dirname, '..', 'exercices');
 const exercices = readdirSync(racine).filter((id) => existsSync(join(racine, id, 'manifest.json')));
 
@@ -13,6 +15,10 @@ const trouve = exercices.find((id) => {
   // L'identifiant, la branche de l'épreuve, ou son code court (lancé à la main : Actions → Manoir → Run workflow).
   return id === demande || manifest.branche === demande || manifest.code === demande;
 });
+if (!trouve && auto) {
+  console.error(`Aucun combat du manoir pour « ${demande} » : rien à corriger.`);
+  process.exit(0);
+}
 if (!trouve) {
   console.error(`::error::Aucune épreuve du manoir pour « ${demande} ». Pousse sur une branche exercice/… de ta Lanterne.`);
   process.exit(1);

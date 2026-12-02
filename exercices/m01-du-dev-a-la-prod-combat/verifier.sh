@@ -13,11 +13,9 @@ if git rev-parse -q --verify "v0.1.0^{commit}" >/dev/null && git rev-parse -q --
   done
   verifie "v0.1.1 ne contient pas le travail ajouté sur main après v0.1.0" test "$intrus" = 0
   git checkout -q -f --detach v0.1.1
-  echo "— Sur v0.1.1 :"
-  tests_caches com.nocturne.lanterne.manoir.TvaManoirTest
+  TESTS_PREFIXE="Sur v0.1.1 : " tests_caches com.nocturne.lanterne.manoir.TvaManoirTest
   git checkout -q -f --detach origin/main
-  echo "— Sur main :"
-  tests_caches com.nocturne.lanterne.manoir.TvaManoirTest
+  TESTS_PREFIXE="Sur main : " tests_caches com.nocturne.lanterne.manoir.TvaManoirTest
 else
   ko "Pose les deux tags (v0.1.0 et v0.1.1) et pousse-les : git push origin v0.1.0 v0.1.1"
 fi

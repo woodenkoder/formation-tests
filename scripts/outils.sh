@@ -52,7 +52,7 @@ tests_caches() {
   mvn -B -q -ntp test -Dtest="$classes" -Dsurefire.failIfNoSpecifiedTests=false >/tmp/manoir-mvn.log 2>&1
   if compgen -G "target/surefire-reports/TEST-*.xml" >/dev/null; then
     while IFS=$'\t' read -r etat message; do
-      if [ "$etat" = ok ]; then ok "$message"; else ko "$message"; fi
+      if [ "$etat" = ok ]; then ok "${TESTS_PREFIXE:-}$message"; else ko "${TESTS_PREFIXE:-}$message"; fi
     done < <(python3 "$MANOIR/scripts/cas.py" target/surefire-reports/TEST-*.xml)
   else
     grep -E "ERROR|error:" /tmp/manoir-mvn.log | head -15

@@ -21,7 +21,8 @@
   },
   "m05": {
     "salle": "Le Standard",
-    "monstre": "La Banshee 500"
+    "monstre": "La Banshee 500",
+    "feminin": true
   },
   "m06": {
     "salle": "Le Laboratoire",
@@ -37,7 +38,8 @@
   },
   "m09": {
     "salle": "La Tour de garde",
-    "monstre": "L'Hydre"
+    "monstre": "L'Hydre",
+    "feminin": true
   },
   "m10": {
     "salle": "L'Atelier des automates",

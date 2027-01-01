@@ -56,7 +56,15 @@ tests_caches() {
     done < <(python3 "$MANOIR/scripts/cas.py" target/surefire-reports/TEST-*.xml)
   else
     grep -E "ERROR|error:" /tmp/manoir-mvn.log | head -15
-    ko "Les tests ne compilent pas ou ne tournent pas sur cette version (lis l'erreur ci-dessus)"
+    # La première erreur de compilation, dans le ✖ lui-même (le manoir n'affiche pas le log).
+    local erreur
+    erreur=$(grep -m1 -E '^\[ERROR\] .*\.java:\[[0-9]+,[0-9]+\] ' /tmp/manoir-mvn.log |
+      sed -E 's/^\[ERROR\] .*\/([^/]+\.java):\[[0-9]+,[0-9]+\] (.*)$/\2 (\1)/' || true)
+    if [ -n "$erreur" ]; then
+      ko "${TESTS_PREFIXE:-}Le code ne compile pas avec nos tests : $erreur"
+    else
+      ko "${TESTS_PREFIXE:-}Les tests ne compilent pas ou ne tournent pas sur cette version (lis l'erreur ci-dessus)"
+    fi
   fi
   (cd src/test/java && echo "$copies" | xargs -r rm -f)
 }

@@ -20,16 +20,48 @@ cp -R "$exercice/tests/." src/test/java/
 rm -rf target/surefire-reports
 
 status=0
+journal=$(mktemp)
 mvn -B -ntp test \
   -Dtest="$classes" \
   -Dsurefire.failIfNoSpecifiedTests=true \
-  -DskipTests=false -Dmaven.test.skip=false -DfailIfNoTests=true || status=$?
+  -DskipTests=false -Dmaven.test.skip=false -DfailIfNoTests=true 2>&1 | tee "$journal" || status=$?
+
+# Nos tests n'ont pas tourné (souvent : ils ne compilent pas). Au lieu d'un log muet, un ✖ qui dit pourquoi, dans le
+# bilan du run et dans le manoir : une dépendance ou une classe de la consigne qui manque, ou le code de l'élève.
+sans_rapport() {
+  local lignes erreur fichier message nos_tests rel a_nous=non
+  lignes=$(mktemp)
+  nos_tests=$(cd "$exercice/tests" && find . -type f -name '*.java' | sed 's#^\./##')
+  # « [ERROR] /…/Fichier.java:[9,35] package io.github.resilience4j.circuitbreaker does not exist »
+  erreur=$(grep -m1 -E '^\[ERROR\] .*\.java:\[[0-9]+,[0-9]+\] ' "$journal" || true)
+  if [ -n "$erreur" ]; then
+    fichier=$(sed -E 's/^\[ERROR\] (.*\.java):\[.*/\1/' <<<"$erreur")
+    fichier=${fichier//\\//}
+    message=$(sed -E 's/^\[ERROR\] .*\.java:\[[0-9]+,[0-9]+\] //' <<<"$erreur")
+    echo "Erreurs de compilation :"
+    grep -E '^\[ERROR\] .*\.java:\[[0-9]+,[0-9]+\] ' "$journal" | head -10
+    while IFS= read -r rel; do
+      if [ -n "$rel" ] && [[ "$fichier" == *"/$rel" ]]; then a_nous=oui; fi
+    done <<<"$nos_tests"
+    if [ "$a_nous" = oui ]; then
+      # Le manoir garde 120 caractères : le message de Maven d'abord, le conseil ensuite.
+      printf 'ko\t%s\n' "Nos tests ne compilent pas : $message. Vérifie ton pom.xml (dépendances de la consigne) et les noms de tes classes" >"$lignes"
+    else
+      printf 'ko\t%s\n' "Ton code ne compile pas : $message ($(basename "$fichier")). Corrige-le, puis pousse à nouveau" >"$lignes"
+    fi
+  else
+    grep -m3 -E '^\[ERROR\] (Failed to execute goal|.*BUILD FAILURE)' "$journal" || true
+    printf 'ko\t%s\n' "Nos tests ($1) n'ont pas tourné : lis l'erreur de Maven dans le log du run" >"$lignes"
+  fi
+  python3 "$manoir/scripts/bilan.py" "$manifest" --lignes "$lignes" || true
+  echo "::error::Les tests du manoir ($1) n'ont pas tourné."
+}
 
 total=0
 for classe in $(jq -r '.classes[]' "$manifest"); do
   rapport="target/surefire-reports/TEST-$classe.xml"
   if [ ! -f "$rapport" ]; then
-    echo "::error::Les tests du manoir ($classe) n'ont pas tourné."
+    sans_rapport "$classe"
     exit 1
   fi
   ligne=$(grep -m1 -o '<testsuite [^>]*>' "$rapport")

@@ -6,9 +6,9 @@ if [ ! -f "$f" ] || ! ci=$(yaml_json "$f" 2>/dev/null); then
   return 0
 fi
 ok ".github/workflows/ci.yml existe"
-verifie "Il tourne sur chaque push vers main" jq_vrai "$ci" \
-  '.on.push.branches // [] | if type == "string" then [.] else . end | index("main") != null'
-verifie "Il tourne sur chaque pull request" jq_vrai "$ci" '.on | has("pull_request")'
+# Les trois formes de « on: » : « on: push », « on: [push, pull_request] » et le détail avec branches: [main].
+verifie "Il tourne sur chaque push vers main" python3 "$MANOIR/scripts/declencheurs.py" push main <<<"$ci"
+verifie "Il tourne sur chaque pull request" python3 "$MANOIR/scripts/declencheurs.py" pull_request <<<"$ci"
 verifie "Il installe Java 21 avec le cache Maven (actions/setup-java)" jq_vrai "$ci" \
   '[.jobs[].steps[]? | select((.uses // "") | startswith("actions/setup-java@"))
     | select((.with["java-version"] | tostring) == "21" and .with.cache == "maven")] | length > 0'

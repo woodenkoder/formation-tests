@@ -98,8 +98,8 @@ class SecretsCorsManoirTest {
 
     @Test
     void les_origines_sont_differentes_en_dev_et_en_prod() throws Exception {
-        assertThat(origines("dev")).as("Définis nocturne.cors.origines dans application-dev").isPresent();
-        assertThat(origines("prod")).as("Définis nocturne.cors.origines dans application-prod").isPresent();
+        assertThat(origines("dev")).as("Définis nocturne.cors.origines dans application-dev.properties (ou .yml)").isPresent();
+        assertThat(origines("prod")).as("Définis nocturne.cors.origines dans application-prod.properties (ou .yml)").isPresent();
         assertThat(origines("dev")).as("dev et prod n'autorisent pas les mêmes origines").isNotEqualTo(origines("prod"));
     }
 

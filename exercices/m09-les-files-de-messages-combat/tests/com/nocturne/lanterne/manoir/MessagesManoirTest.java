@@ -103,7 +103,7 @@ class MessagesManoirTest {
                 + "\", \"montant\": 100.00}";
         envoyer(evenement);
         envoyer(evenement);
-        assertThat(attendrePoints(client, 100)).isEqualTo(100);
+        assertThat(attendrePoints(client, 100)).as("premier envoi : 100 € → 100 points").isEqualTo(100);
         Thread.sleep(2000);
         assertThat(fidelite.points(client)).as("le consommateur doit être idempotent (même evenementId)").isEqualTo(100);
     }
@@ -123,8 +123,12 @@ class MessagesManoirTest {
 
     @Test
     void trois_essais_avant_la_file_des_messages_en_echec() {
-        assertThat(env.getProperty("spring.rabbitmq.listener.simple.retry.enabled")).isEqualTo("true");
-        assertThat(env.getProperty("spring.rabbitmq.listener.simple.retry.max-attempts")).isEqualTo("3");
+        assertThat(env.getProperty("spring.rabbitmq.listener.simple.retry.enabled"))
+                .as("active le retry du consommateur : spring.rabbitmq.listener.simple.retry.enabled=true")
+                .isEqualTo("true");
+        assertThat(env.getProperty("spring.rabbitmq.listener.simple.retry.max-attempts"))
+                .as("trois essais : spring.rabbitmq.listener.simple.retry.max-attempts=3")
+                .isEqualTo("3");
     }
 
     @Test
@@ -134,7 +138,7 @@ class MessagesManoirTest {
         valider(id, status().isUnprocessableEntity());
         Thread.sleep(3000);
         assertThat(fidelite.points(client))
-                .as("la validation a été annulée : l'événement ne doit pas partir (publie après le commit)")
+                .as("la validation a été annulée : l'événement ne doit pas partir (publie-le après le commit)")
                 .isZero();
     }
 }

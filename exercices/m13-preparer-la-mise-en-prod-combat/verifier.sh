@@ -27,13 +27,10 @@ else
     { ! grep -q "docker login" <<<"$1" || grep -qE "secrets\.|GITHUB_TOKEN|--password-stdin" <<<"$1"; }' _ "$texte"
 fi
 
-if [ -f docs/runbook.md ]; then
-  verifie "docs/runbook.md a une section « Mise en production »" grep -qiE "^#+ .*mise en prod" docs/runbook.md
-  verifie "docs/runbook.md a une section « Vérifications »" grep -qiE "^#+ .*v(e|é)rification" docs/runbook.md
-  verifie "docs/runbook.md a une section « Retour arrière »" grep -qiE "^#+ .*(retour arri(e|è)re|rollback)" docs/runbook.md
-else
-  ko "Écris docs/runbook.md (mise en production, vérifications, retour arrière)"
-fi
+# Toujours trois lignes, fichier présent ou non : le total de points de vie ne bouge pas d'un essai à l'autre.
+verifie "docs/runbook.md a une section « Mise en production »" grep -qiE "^#+ .*mise en prod" docs/runbook.md
+verifie "docs/runbook.md a une section « Vérifications »" grep -qiE "^#+ .*v(e|é)rification" docs/runbook.md
+verifie "docs/runbook.md a une section « Retour arrière »" grep -qiE "^#+ .*(retour arri(e|è)re|rollback)" docs/runbook.md
 
 if [ ! -f deploy/deployer.sh ]; then
   ko "deploy/deployer.sh manque"

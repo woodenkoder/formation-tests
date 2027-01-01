@@ -5,9 +5,36 @@
 # 3 · Le verre : tes tests, et ce qu'ils couvrent du service des commandes (JaCoCo, ajouté par le manoir).
 echo "— 3 · Le verre : ./mvnw verify, avec la couverture des tests."
 JACOCO=org.jacoco:jacoco-maven-plugin:0.8.12
-mvn -B -ntp -q "$JACOCO:prepare-agent" verify "$JACOCO:report" >/tmp/manoir-verify.log 2>&1 && statut=0 || statut=$?
-grep -E "Tests run:|FAIL|ERROR\]" /tmp/manoir-verify.log | tail -8
-verifie "3 · Le verre : tes tests passent (./mvnw verify)" test "$statut" = 0
+# Ta Lanterne lance peut-être déjà JaCoCo à chaque verify (le combat 10.4 le demande). Deux agents JaCoCo dans la
+# même JVM la font tomber au démarrage des tests : on lit alors TON rapport, sans ajouter notre agent.
+jacoco_du_pom=$(python3 - <<'PY'
+import xml.etree.ElementTree as ET
+try:
+    racine = ET.parse("pom.xml").getroot()
+except Exception:
+    racine = None
+agent = racine is not None and any(
+    p.findtext("{*}artifactId") == "jacoco-maven-plugin"
+    and any(g.text == "prepare-agent" for g in p.findall("{*}executions/{*}execution/{*}goals/{*}goal"))
+    for p in racine.findall("{*}build/{*}plugins/{*}plugin"))
+print("oui" if agent else "non")
+PY
+)
+if [ "$jacoco_du_pom" = oui ]; then
+  echo "Ton pom.xml lance déjà JaCoCo à chaque verify : le manoir lit ton rapport, sans ajouter son agent."
+  mvn -B -ntp -q verify "$JACOCO:report" >/tmp/manoir-verify.log 2>&1 && statut=0 || statut=$?
+else
+  mvn -B -ntp -q "$JACOCO:prepare-agent" verify "$JACOCO:report" >/tmp/manoir-verify.log 2>&1 && statut=0 || statut=$?
+fi
+grep -E "Tests run:.*Fail" /tmp/manoir-verify.log | tail -3
+# La ligne qui dit quel plugin a échoué : les dernières lignes de Maven (« -> [Help 1] ») ne le disent pas.
+grep -m3 -E "Failed to execute goal|The forked VM terminated|COMPILATION ERROR" /tmp/manoir-verify.log || true
+if [ "$statut" = 0 ]; then
+  ok "3 · Le verre : tes tests passent (./mvnw verify)"
+else
+  but=$(grep -m1 -oE "Failed to execute goal [^ ]+" /tmp/manoir-verify.log | sed 's/^Failed to execute goal //' || true)
+  ko "3 · Le verre : tes tests passent (./mvnw verify)${but:+ : échec de $but}"
+fi
 couverture=$(python3 - <<'PY'
 import csv, os
 f = "target/site/jacoco/jacoco.csv"
@@ -19,7 +46,9 @@ if os.path.exists(f):
 print(-1 if manque + couvert == 0 else round(100 * couvert / (manque + couvert)))
 PY
 )
-if [ "$couverture" -lt 0 ]; then
+if [ "$couverture" -lt 0 ] && [ "$statut" != 0 ]; then
+  ko "3 · Le verre : pas de couverture mesurée, car ./mvnw verify échoue (lis l'erreur ci-dessus)"
+elif [ "$couverture" -lt 0 ]; then
   ko "3 · Le verre : aucune classe *Service des commandes trouvée dans la couverture (ex. CommandeService)"
 else
   verifie "3 · Le verre : tes tests couvrent au moins 60 % du service des commandes ($couverture %)" test "$couverture" -ge 60
